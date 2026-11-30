@@ -112,6 +112,12 @@ class TestDetectGitHost:
     def test_bitbucket_https(self):
         assert self._detect("https://greg@bitbucket.org/appdl/kamin.git") == "bitbucket"
 
+    def test_ghe_tenant_https(self):
+        assert self._detect("https://uka.ghe.com/UKA-DE/uka-routerra") == "github"
+
+    def test_ghe_tenant_ssh(self):
+        assert self._detect("git@uka.ghe.com:UKA-DE/uka-routerra.git") == "github"
+
     def test_other_hosts_unaffected(self):
         assert self._detect("git@github.com:contiamo/x.git") == "github"
         assert self._detect("https://gitlab.com/a/b.git") == "gitlab"

@@ -171,6 +171,8 @@ export BITBUCKET_TOKEN="xxx"
 contiamo-release-please release --git-host bitbucket -v
 ```
 
+**GitHub Enterprise Cloud:** a remote on a `<tenant>.ghe.com` tenant (data residency) is detected as GitHub, and API calls go to `https://api.<tenant>.ghe.com`. The token must come from that tenant. GitHub Enterprise Server (self-hosted) is not supported.
+
 **Bitbucket note:** Bitbucket Cloud writes every merge commit as `Merged in <branch> (pull request #N)` and puts the PR title in the body. The tool resolves the title via the API (falling back to the commit body), so on Bitbucket the **PR title** must be a conventional commit. The bootstrap output includes a PR title check for this.
 
 ### GitHub Release Creation

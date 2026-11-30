@@ -288,13 +288,17 @@ def _enrich_commits_with_pr_info(
         return bb_result
 
     if git_host.lower() == "github":
-        from contiamo_release_please.github import get_pr_for_commit
+        from contiamo_release_please.github import (
+            GITHUB_API_URL,
+            get_pr_for_commit,
+        )
 
         owner = host_context.get("owner", "")
         repo = host_context.get("repo", "")
+        api_base = host_context.get("api_base", GITHUB_API_URL)
 
         def lookup(sha: str) -> tuple[int, str] | None:
-            return get_pr_for_commit(owner, repo, sha, token)
+            return get_pr_for_commit(owner, repo, sha, token, api_base)
 
     elif git_host.lower() == "gitlab":
         from contiamo_release_please.gitlab import get_mr_for_commit
@@ -396,7 +400,7 @@ def create_release_branch_workflow(
     if determined_git_host is None:
         raise ReleaseError(
             "Could not detect git hosting provider from remote URL. "
-            "Supported providers: github.com, dev.azure.com, gitlab.com (or custom GitLab instances), bitbucket.org. "
+            "Supported providers: github.com, <tenant>.ghe.com, dev.azure.com, gitlab.com (or custom GitLab instances), bitbucket.org. "
             "Use --git-host to specify provider explicitly: --git-host github|azure|gitlab|bitbucket"
         )
 
@@ -407,6 +411,7 @@ def create_release_branch_workflow(
     if determined_git_host.lower() == "github":
         from contiamo_release_please.github import (
             GitHubError,
+            get_api_base_url,
             get_github_token,
             get_repo_info,
         )
@@ -414,7 +419,11 @@ def create_release_branch_workflow(
         try:
             host_token = get_github_token(config._config)
             owner, repo_name = get_repo_info(git_root)
-            host_context = {"owner": owner, "repo": repo_name}
+            host_context = {
+                "owner": owner,
+                "repo": repo_name,
+                "api_base": get_api_base_url(git_root),
+            }
         except GitHubError as e:
             raise ReleaseError(f"GitHub detected but authentication failed: {e}")
 
@@ -629,6 +638,7 @@ def create_release_branch_workflow(
                 token=host_token,
                 dry_run=dry_run,
                 verbose=verbose,
+                api_base=host_context["api_base"],
             )
 
             if pr_data:
@@ -887,6 +897,7 @@ def tag_release_workflow(
         try:
             from contiamo_release_please.github import (
                 create_github_release,
+                get_api_base_url,
                 get_github_token,
                 get_repo_info,
             )
@@ -929,6 +940,7 @@ def tag_release_workflow(
                     token=token,
                     dry_run=dry_run,
                     verbose=verbose,
+                    api_base=get_api_base_url(git_root),
                 )
 
                 if release_data:

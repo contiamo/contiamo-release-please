@@ -44,6 +44,57 @@ def get_github_token(config: dict[str, Any]) -> str:
     )
 
 
+GITHUB_API_URL = "https://api.github.com"
+
+# github.com, or a GitHub Enterprise Cloud tenant with data residency
+# (<tenant>.ghe.com), as https or ssh remote.
+_REMOTE_RE = re.compile(
+    r"^(?:https://(?:[^@/]+@)?|ssh://git@|git@)"
+    r"(?P<host>github\.com|[a-z0-9-]+\.ghe\.com)"
+    r"[:/](?P<owner>[^/]+)/(?P<repo>.+?)(?:\.git)?/?$",
+    re.IGNORECASE,
+)
+
+
+def _get_remote_url(git_root: Path) -> str:
+    result = subprocess.run(
+        ["git", "remote", "get-url", "origin"],
+        cwd=git_root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
+
+
+def parse_remote_url(remote_url: str) -> tuple[str, str, str]:
+    """Split a GitHub remote URL into (host, owner, repo).
+
+    Accepts github.com and GitHub Enterprise Cloud tenants on ghe.com, e.g.
+    https://github.com/owner/repo.git, git@github.com:owner/repo.git or
+    https://acme.ghe.com/owner/repo.
+
+    Raises:
+        GitHubError: If the URL is not a GitHub remote
+    """
+    match = _REMOTE_RE.match(remote_url)
+    if not match:
+        raise GitHubError(
+            f"Could not parse GitHub owner/repo from remote URL: {remote_url}"
+        )
+    return match.group("host").lower(), match.group("owner"), match.group("repo")
+
+
+def api_base_url(host: str) -> str:
+    """REST API base URL for a GitHub host.
+
+    github.com uses api.github.com; a ghe.com tenant uses api.<tenant>.ghe.com.
+    """
+    if host.lower() == "github.com":
+        return GITHUB_API_URL
+    return f"https://api.{host.lower()}"
+
+
 def get_repo_info(git_root: Path) -> tuple[str, str]:
     """Extract owner and repo name from git remote URL.
 
@@ -57,38 +108,23 @@ def get_repo_info(git_root: Path) -> tuple[str, str]:
         GitHubError: If remote URL cannot be parsed
     """
     try:
-        result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
-            cwd=git_root,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        remote_url = result.stdout.strip()
-
-        # Parse different URL formats:
-        # - https://github.com/owner/repo.git
-        # - git@github.com:owner/repo.git
-        # - https://github.com/owner/repo
-
-        # HTTPS format
-        https_match = re.match(
-            r"https://github\.com/([^/]+)/(.+?)(?:\.git)?$", remote_url
-        )
-        if https_match:
-            return https_match.group(1), https_match.group(2)
-
-        # SSH format
-        ssh_match = re.match(r"git@github\.com:([^/]+)/(.+?)(?:\.git)?$", remote_url)
-        if ssh_match:
-            return ssh_match.group(1), ssh_match.group(2)
-
-        raise GitHubError(
-            f"Could not parse GitHub owner/repo from remote URL: {remote_url}"
-        )
-
+        _, owner, repo = parse_remote_url(_get_remote_url(git_root))
+        return owner, repo
     except subprocess.CalledProcessError as e:
         raise GitHubError(f"Failed to get git remote URL: {e}")
+
+
+def get_api_base_url(git_root: Path) -> str:
+    """REST API base URL for the origin remote's GitHub host.
+
+    Falls back to api.github.com when the remote cannot be read or parsed;
+    get_repo_info reports that case.
+    """
+    try:
+        host, _, _ = parse_remote_url(_get_remote_url(git_root))
+    except (OSError, subprocess.CalledProcessError, GitHubError):
+        return GITHUB_API_URL
+    return api_base_url(host)
 
 
 def find_existing_pr(
@@ -97,6 +133,7 @@ def find_existing_pr(
     head_branch: str,
     base_branch: str,
     token: str,
+    api_base: str = GITHUB_API_URL,
 ) -> int | None:
     """Find existing PR by head and base branches.
 
@@ -113,7 +150,7 @@ def find_existing_pr(
     Raises:
         GitHubError: If API request fails
     """
-    url = f"https://api.github.com/repos/{owner}/{repo}/pulls"
+    url = f"{api_base}/repos/{owner}/{repo}/pulls"
     headers = {
         "Authorization": f"token {token}",
         "Accept": "application/vnd.github.v3+json",
@@ -146,6 +183,7 @@ def create_pull_request(
     head_branch: str,
     base_branch: str,
     token: str,
+    api_base: str = GITHUB_API_URL,
 ) -> dict[str, Any]:
     """Create a new pull request.
 
@@ -164,7 +202,7 @@ def create_pull_request(
     Raises:
         GitHubError: If PR creation fails
     """
-    url = f"https://api.github.com/repos/{owner}/{repo}/pulls"
+    url = f"{api_base}/repos/{owner}/{repo}/pulls"
     headers = {
         "Authorization": f"token {token}",
         "Accept": "application/vnd.github.v3+json",
@@ -206,6 +244,7 @@ def update_pull_request(
     title: str,
     body: str,
     token: str,
+    api_base: str = GITHUB_API_URL,
 ) -> dict[str, Any]:
     """Update an existing pull request.
 
@@ -223,7 +262,7 @@ def update_pull_request(
     Raises:
         GitHubError: If PR update fails
     """
-    url = f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}"
+    url = f"{api_base}/repos/{owner}/{repo}/pulls/{pr_number}"
     headers = {
         "Authorization": f"token {token}",
         "Accept": "application/vnd.github.v3+json",
@@ -265,6 +304,7 @@ def create_github_release(
     token: str,
     dry_run: bool = False,
     verbose: bool = False,
+    api_base: str = GITHUB_API_URL,
 ) -> dict[str, Any] | None:
     """Create a GitHub release.
 
@@ -287,7 +327,7 @@ def create_github_release(
     if dry_run:
         return None
 
-    url = f"https://api.github.com/repos/{owner}/{repo}/releases"
+    url = f"{api_base}/repos/{owner}/{repo}/releases"
     headers = {
         "Authorization": f"token {token}",
         "Accept": "application/vnd.github.v3+json",
@@ -331,12 +371,13 @@ def get_pr_for_commit(
     repo: str,
     sha: str,
     token: str,
+    api_base: str = GITHUB_API_URL,
 ) -> tuple[int, str] | None:
     """Return (pr_number, pr_url) for the first PR associated with a commit SHA, or None.
 
     Failures are silently suppressed so a missing or inaccessible PR never blocks a release.
     """
-    url = f"https://api.github.com/repos/{owner}/{repo}/commits/{sha}/pulls"
+    url = f"{api_base}/repos/{owner}/{repo}/commits/{sha}/pulls"
     headers = {
         "Authorization": f"token {token}",
         "Accept": "application/vnd.github+json",
@@ -365,6 +406,7 @@ def create_or_update_pr(
     token: str,
     dry_run: bool = False,
     verbose: bool = False,
+    api_base: str = GITHUB_API_URL,
 ) -> dict[str, Any] | None:
     """Create a new PR or update existing one.
 
@@ -389,15 +431,19 @@ def create_or_update_pr(
         return None
 
     # Check if PR already exists
-    existing_pr = find_existing_pr(owner, repo, head_branch, base_branch, token)
+    existing_pr = find_existing_pr(
+        owner, repo, head_branch, base_branch, token, api_base
+    )
 
     if existing_pr:
         if verbose:
             print(f"Updating existing PR #{existing_pr}")
-        return update_pull_request(owner, repo, existing_pr, title, body, token)
+        return update_pull_request(
+            owner, repo, existing_pr, title, body, token, api_base
+        )
     else:
         if verbose:
             print(f"Creating new PR from {head_branch} to {base_branch}")
         return create_pull_request(
-            owner, repo, title, body, head_branch, base_branch, token
+            owner, repo, title, body, head_branch, base_branch, token, api_base
         )
