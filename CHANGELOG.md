@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.14.0] (2026-11-30)
+
+### Features
+
+* support GitHub Enterprise Cloud tenants on ghe.com ([#40](https://github.com/contiamo/contiamo-release-please/pull/40))
+
 ## [0.13.0] (2026-09-09)
 
 ### Features
