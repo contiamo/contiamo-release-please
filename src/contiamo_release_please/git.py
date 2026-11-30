@@ -499,8 +499,8 @@ def detect_git_host(git_root: Path) -> str | None:
         )
         remote_url = result.stdout.strip().lower()
 
-        # Check for GitHub
-        if "github.com" in remote_url:
+        # Check for GitHub (github.com or a <tenant>.ghe.com Enterprise Cloud tenant)
+        if "github.com" in remote_url or re.search(r"\.ghe\.com[:/]", remote_url):
             return "github"
 
         # Check for Azure DevOps
