@@ -36,6 +36,14 @@ tasks:
       - "uv run --frozen ruff check ."
       - "uv run --frozen pyright ."
 
+  audit:
+    desc: Audit dependencies for known vulnerabilities
+    cmds:
+      # uv audit is experimental, so the feature flag silences the warning.
+      # PYSEC-2026-1845: pytest's tmpdir handling, fixed only in the next major
+      # version, 9.0.3. pytest is a dev dependency, so users do not install it.
+      - uv audit --locked --preview-features audit-command --ignore PYSEC-2026-1845
+
   format:
     desc: Format the Python code
     deps:
