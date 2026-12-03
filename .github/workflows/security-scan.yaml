@@ -1,0 +1,34 @@
+name: Security Scan
+
+# The CI check catches a vulnerability a pull request introduces. This one
+# catches a vulnerability published against a dependency nobody has touched. A
+# finding fails the run, because the repository has issues turned off.
+on:
+  schedule:
+    # 07:00 UTC Tuesday, a weekday so a finding lands in front of someone.
+    - cron: "0 7 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Task
+        uses: arduino/setup-task@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          # uv audit is experimental: a floating version can drop the command.
+          version: "0.13.10"
+
+      - name: Audit Python dependencies
+        run: task audit

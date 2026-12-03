@@ -9,6 +9,8 @@ from typing import Any
 
 import requests
 
+from contiamo_release_please.git import redact_credentials
+
 
 class GitHubError(Exception):
     """Raised when GitHub API operations fail."""
@@ -58,7 +60,7 @@ _REMOTE_RE = re.compile(
 
 def _get_remote_url(git_root: Path) -> str:
     result = subprocess.run(
-        ["git", "remote", "get-url", "origin"],
+        ["git", "remote", "get-url", "origin"],  # noqa: S607 - git is found through PATH
         cwd=git_root,
         check=True,
         capture_output=True,
@@ -80,7 +82,7 @@ def parse_remote_url(remote_url: str) -> tuple[str, str, str]:
     match = _REMOTE_RE.match(remote_url)
     if not match:
         raise GitHubError(
-            f"Could not parse GitHub owner/repo from remote URL: {remote_url}"
+            f"Could not parse GitHub owner/repo from remote URL: {redact_credentials(remote_url)}"
         )
     return match.group("host").lower(), match.group("owner"), match.group("repo")
 
@@ -232,7 +234,7 @@ def create_pull_request(
                 error_data = e.response.json()
                 if "message" in error_data:
                     error_msg += f" - {error_data['message']}"
-            except Exception:
+            except Exception:  # noqa: S110 - the HTTP error is raised below
                 pass
         raise GitHubError(error_msg)
 
@@ -290,7 +292,7 @@ def update_pull_request(
                 error_data = e.response.json()
                 if "message" in error_data:
                     error_msg += f" - {error_data['message']}"
-            except Exception:
+            except Exception:  # noqa: S110 - the HTTP error is raised below
                 pass
         raise GitHubError(error_msg)
 
@@ -361,7 +363,7 @@ def create_github_release(
                 error_data = e.response.json()
                 if "message" in error_data:
                     error_msg += f" - {error_data['message']}"
-            except Exception:
+            except Exception:  # noqa: S110 - the HTTP error is raised below
                 pass
         raise GitHubError(error_msg)
 
