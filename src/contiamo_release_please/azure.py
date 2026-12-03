@@ -9,6 +9,8 @@ from typing import Any
 
 import requests
 
+from contiamo_release_please.git import redact_credentials
+
 
 class AzureDevOpsError(Exception):
     """Raised when Azure DevOps API operations fail."""
@@ -109,7 +111,7 @@ def get_azure_repo_info(git_root: Path) -> tuple[str, str, str]:
     """
     try:
         result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
+            ["git", "remote", "get-url", "origin"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -147,7 +149,7 @@ def get_azure_repo_info(git_root: Path) -> tuple[str, str, str]:
             return vs_match.group(1), vs_match.group(2), vs_match.group(3)
 
         raise AzureDevOpsError(
-            f"Could not parse Azure DevOps org/project/repo from remote URL: {remote_url}"
+            f"Could not parse Azure DevOps org/project/repo from remote URL: {redact_credentials(remote_url)}"
         )
 
     except subprocess.CalledProcessError as e:
@@ -274,7 +276,7 @@ def create_pull_request(
                 error_data = e.response.json()
                 if "message" in error_data:
                     error_msg += f" - {error_data['message']}"
-            except Exception:
+            except Exception:  # noqa: S110 - the HTTP error is raised below
                 pass
         raise AzureDevOpsError(error_msg)
 
@@ -336,7 +338,7 @@ def update_pull_request(
                 error_data = e.response.json()
                 if "message" in error_data:
                     error_msg += f" - {error_data['message']}"
-            except Exception:
+            except Exception:  # noqa: S110 - the HTTP error is raised below
                 pass
         raise AzureDevOpsError(error_msg)
 

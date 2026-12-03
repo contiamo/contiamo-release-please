@@ -23,6 +23,7 @@ from contiamo_release_please.analyser import (
     BITBUCKET_MERGED_PR_RE,
     BITBUCKET_PR_SUFFIX_RE,
 )
+from contiamo_release_please.git import redact_credentials
 
 API_BASE = "https://api.bitbucket.org/2.0"
 
@@ -76,7 +77,7 @@ def get_bitbucket_repo_info(git_root: Path) -> tuple[str, str]:
     """
     try:
         result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
+            ["git", "remote", "get-url", "origin"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -105,7 +106,7 @@ def get_bitbucket_repo_info(git_root: Path) -> tuple[str, str]:
             return ssh_match.group(1), ssh_match.group(2)
 
         raise BitbucketError(
-            f"Could not parse Bitbucket workspace/repo from remote URL: {remote_url}. "
+            f"Could not parse Bitbucket workspace/repo from remote URL: {redact_credentials(remote_url)}. "
             f"Expected Bitbucket Cloud URL format (e.g., git@bitbucket.org:workspace/repo.git)"
         )
 
@@ -135,7 +136,7 @@ def _error_message(prefix: str, e: requests.exceptions.RequestException) -> str:
             message = error_data.get("error", {}).get("message")
             if message:
                 error_msg += f" - {message}"
-        except Exception:
+        except Exception:  # noqa: S110 - the HTTP error is still reported
             pass
     return error_msg
 
