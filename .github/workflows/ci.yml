@@ -1,0 +1,51 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Task
+        uses: arduino/setup-task@v3
+        with:
+          # Unauthenticated release lookups share a per-IP quota across runners.
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.10"
+
+      - name: Check linting and types
+        run: task lint
+
+      - name: Run tests
+        run: task test
+
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Task
+        uses: arduino/setup-task@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          # uv audit is experimental: a floating version can drop the command.
+          version: "0.13.10"
+
+      - name: Audit Python dependencies
+        run: task audit

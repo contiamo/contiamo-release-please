@@ -19,6 +19,15 @@ class GitError(Exception):
     pass
 
 
+def redact_credentials(remote_url: str) -> str:
+    """Replace the user and password in a remote URL with ***.
+
+    CI jobs put an access token in the origin URL to push over https, so the raw
+    URL must not reach an error message or a log.
+    """
+    return re.sub(r"://.*@", "://***@", remote_url)
+
+
 def get_git_root() -> Path:
     """Get the root directory of the git repository.
 
@@ -30,7 +39,7 @@ def get_git_root() -> Path:
     """
     try:
         result = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
+            ["git", "rev-parse", "--show-toplevel"],  # noqa: S607 - git is found through PATH
             capture_output=True,
             text=True,
             check=True,
@@ -66,7 +75,7 @@ def _run_git_command(args: list[str], cwd: Path | str | None = None) -> str:
         cwd = get_git_root()
 
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603 - argument list, no shell
             ["git"] + args,
             cwd=str(cwd),
             capture_output=True,
@@ -111,7 +120,7 @@ def get_latest_tag(
     # Use --tags to fetch only tags (faster than full fetch)
     try:
         subprocess.run(
-            ["git", "fetch", "--tags", "origin"],
+            ["git", "fetch", "--tags", "origin"],  # noqa: S607 - git is found through PATH
             cwd=str(cwd),
             check=True,
             capture_output=True,
@@ -287,7 +296,7 @@ def get_current_branch(git_root: Path) -> str:
     """
     try:
         result = subprocess.run(
-            ["git", "branch", "--show-current"],
+            ["git", "branch", "--show-current"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -313,8 +322,8 @@ def tag_exists(tag_name: str, git_root: Path) -> bool:
     """
     try:
         # Check if tag exists locally
-        result = subprocess.run(
-            ["git", "rev-parse", "--verify", f"refs/tags/{tag_name}"],
+        result = subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "rev-parse", "--verify", f"refs/tags/{tag_name}"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             capture_output=True,
             check=False,
@@ -323,8 +332,8 @@ def tag_exists(tag_name: str, git_root: Path) -> bool:
             return True
 
         # Check if tag exists remotely
-        result = subprocess.run(
-            ["git", "ls-remote", "--tags", "origin", tag_name],
+        result = subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "ls-remote", "--tags", "origin", tag_name],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             capture_output=True,
             text=True,
@@ -348,8 +357,8 @@ def create_tag(tag_name: str, message: str, git_root: Path) -> None:
         GitError: If tag creation fails
     """
     try:
-        subprocess.run(
-            ["git", "tag", "-a", tag_name, "-m", message],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "tag", "-a", tag_name, "-m", message],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -374,8 +383,8 @@ def create_lightweight_tag(tag_name: str, target: str, git_root: Path) -> None:
         GitError: If tag creation fails
     """
     try:
-        subprocess.run(
-            ["git", "tag", "-f", tag_name, target],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "tag", "-f", tag_name, target],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -396,8 +405,8 @@ def force_push_tag(tag_name: str, git_root: Path) -> None:
         GitError: If tag push fails
     """
     try:
-        subprocess.run(
-            ["git", "push", "-f", "origin", tag_name],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "push", "-f", "origin", tag_name],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -418,8 +427,8 @@ def push_tag(tag_name: str, git_root: Path) -> None:
         GitError: If tag push fails
     """
     try:
-        subprocess.run(
-            ["git", "push", "origin", tag_name],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "push", "origin", tag_name],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -440,8 +449,8 @@ def checkout_branch(branch_name: str, git_root: Path) -> None:
         GitError: If checkout fails
     """
     try:
-        subprocess.run(
-            ["git", "checkout", branch_name],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "checkout", branch_name],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -463,14 +472,14 @@ def configure_git_identity(user_name: str, user_email: str, git_root: Path) -> N
         GitError: If git configuration fails
     """
     try:
-        subprocess.run(
-            ["git", "config", "user.name", user_name],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "config", "user.name", user_name],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
         )
-        subprocess.run(
-            ["git", "config", "user.email", user_email],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "config", "user.email", user_email],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -491,7 +500,7 @@ def detect_git_host(git_root: Path) -> str | None:
     """
     try:
         result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
+            ["git", "remote", "get-url", "origin"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,

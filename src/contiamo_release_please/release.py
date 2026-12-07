@@ -59,8 +59,8 @@ def branch_exists(branch_name: str, git_root: Path) -> bool:
     """
     try:
         # Check if branch exists locally or remotely
-        result = subprocess.run(
-            ["git", "show-ref", "--verify", f"refs/heads/{branch_name}"],
+        result = subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "show-ref", "--verify", f"refs/heads/{branch_name}"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             capture_output=True,
             check=False,
@@ -69,8 +69,8 @@ def branch_exists(branch_name: str, git_root: Path) -> bool:
             return True
 
         # Check remote
-        result = subprocess.run(
-            ["git", "show-ref", "--verify", f"refs/remotes/origin/{branch_name}"],
+        result = subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "show-ref", "--verify", f"refs/remotes/origin/{branch_name}"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             capture_output=True,
             check=False,
@@ -107,7 +107,7 @@ def create_or_reset_release_branch(
     try:
         # Fetch latest from remote
         subprocess.run(
-            ["git", "fetch", "origin"],
+            ["git", "fetch", "origin"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -115,8 +115,8 @@ def create_or_reset_release_branch(
 
         # Force create/reset branch from source
         # This creates a new branch or resets existing one to match source
-        subprocess.run(
-            ["git", "checkout", "-B", branch_name, f"origin/{source_branch}"],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "checkout", "-B", branch_name, f"origin/{source_branch}"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -169,7 +169,7 @@ def stage_and_commit_release_changes(
     try:
         # Stage all changes
         subprocess.run(
-            ["git", "add", "-A"],
+            ["git", "add", "-A"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -177,7 +177,7 @@ def stage_and_commit_release_changes(
 
         # Check if there are changes to commit
         result = subprocess.run(
-            ["git", "diff", "--cached", "--quiet"],
+            ["git", "diff", "--cached", "--quiet"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=False,
             capture_output=True,
@@ -189,8 +189,8 @@ def stage_and_commit_release_changes(
 
         # Commit with conventional commit message
         commit_message = f"chore({source_branch}): update files for release {version}"
-        subprocess.run(
-            ["git", "commit", "-m", commit_message],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "commit", "-m", commit_message],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -220,8 +220,8 @@ def push_release_branch(
         return
 
     try:
-        subprocess.run(
-            ["git", "push", "-f", "origin", branch_name],
+        subprocess.run(  # noqa: S603 - argument list, no shell
+            ["git", "push", "-f", "origin", branch_name],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -321,7 +321,7 @@ def _enrich_commits_with_pr_info(
             pr_info = lookup(sha)
             if pr_info:
                 parsed["pr_number"], parsed["pr_url"] = pr_info
-        except Exception:
+        except Exception:  # noqa: S110 - the PR link is optional
             pass
         result.append(parsed)
     return result

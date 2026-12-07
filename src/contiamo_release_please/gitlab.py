@@ -10,6 +10,8 @@ from urllib.parse import quote_plus
 
 import requests
 
+from contiamo_release_please.git import redact_credentials
+
 
 class GitLabError(Exception):
     """Raised when GitLab API operations fail."""
@@ -62,7 +64,7 @@ def get_gitlab_repo_info(git_root: Path) -> tuple[str, str]:
     """
     try:
         result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
+            ["git", "remote", "get-url", "origin"],  # noqa: S607 - git is found through PATH
             cwd=git_root,
             check=True,
             capture_output=True,
@@ -73,11 +75,15 @@ def get_gitlab_repo_info(git_root: Path) -> tuple[str, str]:
         # Parse different URL formats:
         # - https://gitlab.com/owner/repo.git
         # - https://gitlab.devops.telekom.de/org/subgroup/project.git
+        # - https://oauth2:token@gitlab.com/owner/repo.git
         # - git@gitlab.com:owner/repo.git
         # - git@gitlab.devops.telekom.de:org/subgroup/project.git
 
-        # HTTPS format
-        https_match = re.match(r"https://([^/]+)/(.+?)(?:\.git)?$", remote_url)
+        # HTTPS format. The host goes into API URLs, which appear in error
+        # messages, so the credentials in front of it are dropped.
+        https_match = re.match(
+            r"https://(?:[^/]*@)?([^/@]+)/(.+?)(?:\.git)?$", remote_url
+        )
         if https_match:
             host = https_match.group(1)
             project_path = https_match.group(2)
@@ -95,7 +101,7 @@ def get_gitlab_repo_info(git_root: Path) -> tuple[str, str]:
                 return host, project_path
 
         raise GitLabError(
-            f"Could not parse GitLab host/project from remote URL: {remote_url}. "
+            f"Could not parse GitLab host/project from remote URL: {redact_credentials(remote_url)}. "
             f"Expected GitLab URL format (e.g., https://gitlab.com/owner/repo.git)"
         )
 
@@ -223,7 +229,7 @@ def create_pull_request(
                 error_data = e.response.json()
                 if "message" in error_data:
                     error_msg += f" - {error_data['message']}"
-            except Exception:
+            except Exception:  # noqa: S110 - the HTTP error is raised below
                 pass
         raise GitLabError(error_msg)
 
@@ -280,7 +286,7 @@ def update_pull_request(
                 error_data = e.response.json()
                 if "message" in error_data:
                     error_msg += f" - {error_data['message']}"
-            except Exception:
+            except Exception:  # noqa: S110 - the HTTP error is raised below
                 pass
         raise GitLabError(error_msg)
 
@@ -348,7 +354,7 @@ def create_gitlab_release(
                 error_data = e.response.json()
                 if "message" in error_data:
                     error_msg += f" - {error_data['message']}"
-            except Exception:
+            except Exception:  # noqa: S110 - the HTTP error is raised below
                 pass
         raise GitLabError(error_msg)
 
