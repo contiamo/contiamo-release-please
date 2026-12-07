@@ -25,7 +25,7 @@ def redact_credentials(remote_url: str) -> str:
     CI jobs put an access token in the origin URL to push over https, so the raw
     URL must not reach an error message or a log.
     """
-    return re.sub(r"://.*@", "://***@", remote_url)
+    return re.sub(r"://[^/@]*@", "://***@", remote_url)
 
 
 def get_git_root() -> Path:

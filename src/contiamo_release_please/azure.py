@@ -142,7 +142,7 @@ def get_azure_repo_info(git_root: Path) -> tuple[str, str, str]:
 
         # Old visualstudio.com format
         vs_match = re.match(
-            r"https://([^.]+)\.visualstudio\.com/([^/]+)/_git/(.+?)(?:\.git)?$",
+            r"https://(?:[^@/]+@)?([^.@/]+)\.visualstudio\.com/([^/]+)/_git/(.+?)(?:\.git)?$",
             remote_url,
         )
         if vs_match:
