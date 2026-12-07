@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1] (2026-12-07)
+
+### Bug Fixes
+
+* keep credentials out of old Azure DevOps remote parsing ([#44](https://github.com/contiamo/contiamo-release-please/pull/44))
+* keep the GitLab token out of error messages and add security checks ([#42](https://github.com/contiamo/contiamo-release-please/pull/42))
+
 ## [0.14.0] (2026-11-30)
 
 ### Features
