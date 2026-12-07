@@ -8,6 +8,7 @@ import pytest
 
 from contiamo_release_please.azure import AzureDevOpsError, get_azure_repo_info
 from contiamo_release_please.bitbucket import BitbucketError, get_bitbucket_repo_info
+from contiamo_release_please.git import redact_credentials
 from contiamo_release_please.github import GitHubError, get_repo_info
 from contiamo_release_please.gitlab import GitLabError, get_gitlab_repo_info
 
@@ -28,6 +29,20 @@ def test_gitlab_host_excludes_credentials(tmp_path: Path):
     )
 
     assert get_gitlab_repo_info(repo) == ("gitlab.example.com", "group/sub/project")
+
+
+def test_azure_visualstudio_org_excludes_credentials(tmp_path: Path):
+    repo = repo_with_origin(
+        tmp_path, "https://build:fake-token@myorg.visualstudio.com/proj/_git/repo"
+    )
+
+    assert get_azure_repo_info(repo) == ("myorg", "proj", "repo")
+
+
+def test_redaction_keeps_host_when_path_contains_at():
+    url = "https://gitlab.example.com/group/pkg@v2/repo.git"
+
+    assert redact_credentials(url) == url
 
 
 @pytest.mark.parametrize(
